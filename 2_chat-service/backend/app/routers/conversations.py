@@ -16,10 +16,10 @@ from app.db import supabase
 # TODO 0. app.schemas 에서 ConversationCreate, ConversationOut,
 #         MessageCreate, MessageOut 을 가져온다
 
-from app.schemas import ConversationCreate, ConversationOut, MessageCreate, MessageOut
-
+from app.schemas import ConversationCreate, ConversationOut, ConversationUpdate, MessageCreate, MessageOut
 
 router = APIRouter(prefix="/conversations", tags=["conversations"])
+
 
 # ── 실습 6 ────────────────────────────────────────────────────────
 # TODO 1. POST "" — 대화 생성
@@ -27,28 +27,29 @@ router = APIRouter(prefix="/conversations", tags=["conversations"])
 #     DB의 외래키도 막아주지만 그대로 두면 500 이 난다. 먼저 확인해 404 로 알리는 편이 친절하다.
 #   · 없으면 404 "사용자를 찾을 수 없습니다"
 
-@router.post("",response_model=ConversationCreate, status_code=201)
+@router.post("", response_model=ConversationOut, status_code=201)
 def create_conversation(payload: ConversationCreate):
-    # 입력받은 사용자 id 체크 > 실제 사용자 있는지?
-    user= supabase.table('users').select('id').eq("id",str(payload.user_id)).execute()
+    #입력받은 사용자_id 체크 > 존재하는지?
+    user = supabase.table('profiles').select('id').eq('id', payload.user_id).execute()
     # 있으면 - 등록 insert
     if user.data:
-        result = supabase.table('conversations').insert({'user_id':str(payload.user_id), 'title':payload.title}).execute()
-        return result.data[0]  # 등록한 사용자 1명
+        result = supabase.table('conversations').insert({'user_id': str(payload.user_id), 'title': payload.title}).execute()
+        return result.data[0] #등록한 사용자 1명 
 
-    # 없으면 - 404, 사용자 찾을 수 없습니다.
-    raise HTTPException(status_code=404, detail='사용자를 찾을 수 없습니다.')
+    # 없으면 - 404, 사용자를 찾을 수 없습니다
+    raise HTTPException(status_code=404, detail='사용자를 찾을 수 없습니다')
 
 
 # TODO 2. GET "" — 사용자별 대화 목록
 #   · user_id 는 주소 뒤 ?user_id=... 로 온다. 함수 인자에 그냥 적으면 된다.
 #   · 기본값을 주지 않으면 필수가 되고, 빠뜨리면 FastAPI 가 422 로 막는다.
 #   · 최신순 정렬
-
 @router.get("", response_model=list[ConversationOut])
-def list_conversation(user_id:UUID):
-    result =supabase.table('conversations').select('*').eq('user_id',user_id).execute()
-    return result.data  # 등록한 목록(리스트) 조회
+def list_conversation(user_id: UUID):
+    # user_id 로 conversations 테이블에서 조회
+    # select * from conversations where user_id = 'a505e9be-a3f0-4dc9-86fc-f3486511247c'
+    result = supabase.table('conversations').select('*').eq('user_id',user_id).execute()
+    return result.data  #목록조회
 
 
 # ── 실습 7 ────────────────────────────────────────────────────────
@@ -59,34 +60,65 @@ def list_conversation(user_id:UUID):
 # TODO 3. POST "/{conversation_id}/messages" — 메시지 저장
 #   · 대화가 없으면 404 "대화를 찾을 수 없습니다"
 
-# TODO 4. GET "/{conversation_id}/messages" — 메시지 목록
-#   · 대화가 없으면 404
-#   · .order("created_at", desc=False)
-
 @router.post("/{conversation_id}/messages", response_model=MessageOut, status_code=201)
-def create_message(conversation_id: UUID, payload: MessageCreate):
-    conversation = supabase.table("conversations").select("id").eq("id", str(conversation_id)).execute()
-    # 없는 ID : 404
-    if not conversation.data:
-        raise HTTPException(status_code=404, detail="대화를 찾을 수 없습니다")
-
-    # 있는 ID : insert messanges
-    result = supabase.table("messages").insert(
+def create_message(conversation_id: UUID, payload:MessageCreate):
+    # conv_id 유효성 : select conv_id from conversations where conv_id = ''
+    conversation = supabase.table('conversations').select('id').eq('id', conversation_id).execute()
+    # 없는 ID : return 404 
+    if not conversation.data : 
+        raise HTTPException(status_code=404, detail='대화를 찾을 수 없습니다.')
+    
+    # 있는 ID : insert into messages 
+    result = supabase.table('messages').insert(
         {
             "conversation_id": str(conversation_id),
             "role": payload.role,
             "content": payload.content
         }
     ).execute()
+
     return result.data[0]
 
+# TODO 4. GET "/{conversation_id}/messages" — 메시지 목록
+#   · 대화가 없으면 404
+#   · .order("created_at", desc=False)
+# @router.get("/{conversation_id}/messages", response_model=list[MessageOut])
+# def list_messages(conversation_id: UUID):
+    
+#     # select * from conversations where id=conversation_id
+#     conversation = supabase.table('conversations').select('id').eq('id', conversation_id).execute()
+#     # 있으면 messages select
+#     if conversation.data :
+#         result = supabase.table('messages').select('*').eq('conversation_id', conversation_id).order('created_at', desc=False).execute()
+#         return result.data
+
+#     # 없으면 404 
+#     raise HTTPException(status_code=404, detail="대화를 찾을 수 없습니다.")
+
+
+@router.patch('/{conversation_id}', response_model=ConversationOut)
+def update_conversation(conversation_id:UUID, payload:ConversationUpdate):
+    result = supabase.table('conversations').update({'title':payload.title}).eq('id',conversation_id).execute()
+    if result.data :
+        return result.data[0]
+    raise HTTPException(status_code=404, detail='대화를 찾을 수 없습니다.')
+
+@router.delete('/{conversation_id}', status_code=204)
+def delete_conversation(conversation_id:UUID):
+    result = supabase.table('conversations').delete().eq('id',conversation_id).execute()
+    if not result.data :
+        raise HTTPException(status_code=404, detail='대화를 찾을 수 없습니다.')
 
 @router.get("/{conversation_id}/messages", response_model=list[MessageOut])
-def list_messages(conversation_id: UUID):
-    conversation = supabase.table("conversations").select("id").eq("id", str(conversation_id)).execute()
-    if not conversation.data:
-        raise HTTPException(status_code=404, detail="대화를 찾을 수 없습니다")
+def list_messages(conversation_id: UUID, limit: int=20, offset: int=0):
+    conversation = supabase.table('conversations').select('id').eq('id', conversation_id).execute()
+    if conversation.data :
+        result = (supabase.table('messages')
+                  .select('*').eq('conversation_id', conversation_id)
+                  .order('created_at', desc=False)
+                  .range(offset, offset+limit - 1)
+                  .execute())
+        return result.data
 
-    result = supabase.table("messages").select("*").eq("conversation_id", str(conversation_id)).order("created_at", desc=False).execute()
-    
-    return result.data
+    # 없으면 404 
+    raise HTTPException(status_code=404, detail="대화를 찾을 수 없습니다.")

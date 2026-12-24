@@ -15,81 +15,84 @@ from uuid import UUID
 from pydantic import BaseModel, EmailStr, Field
 
 
-# ── 사용자 ────────────────────────────────────────────────────────
-# TODO 1. UserCreate  — email(EmailStr), username(2~30자)
-## 사용자 등록(생성용)
-class UserCreate(BaseModel):
-    email: EmailStr
-    username: str = Field(min_length=2, max_length=30)
+# # ── 사용자 ────────────────────────────────────────────────────────
+# # TODO 1. UserCreate  — email(EmailStr), username(2~30자)
+# #사용자 등록(생성용)
+# class UserCreate(BaseModel):
+#     email: EmailStr
+#     username: str = Field(min_length=2, max_length=30)
 
-# TODO 2. UserUpdate  — username 만
-## 사용자 정보 수정 - 닉네임만 수정 가능
-class UserUpdate(BaseModel):
-    username: str = Field(min_length=2, max_length=30)
+# #사용자 정보 수정 - 닉네임만 수정 가능
+# # TODO 2. UserUpdate  — username 만
+# class UserUpdate(BaseModel):
+#     username: str = Field(min_length=2, max_length=30)
 
-
-# TODO 3. UserOut     — id(UUID), email, username, created_at(datetime)
-
-class UserOut(BaseModel):
-    id: UUID
-    email: str
-    username: str
-    created_at: datetime
+# # TODO 3. UserOut     — id(UUID), email, username, created_at(datetime)
+# class UserOut(BaseModel):
+#     id: UUID
+#     email: str
+#     username: str
+#     created_at : datetime
 
 # ── 대화 ──────────────────────────────────────────────────────────
 # TODO 4. ConversationCreate — user_id(UUID), title(1~100자)
-# TODO 5. ConversationOut    — id, user_id, title, created_at
-
 class ConversationCreate(BaseModel):
     user_id: UUID
-    title: str = Field(min_length=1, max_length=100)
+    title: str= Field(min_length=1, max_length=100)
 
+# TODO 5. ConversationOut    — id, user_id, title, created_at
 class ConversationOut(BaseModel):
-    id: UUID
+    id: UUID#conversationid
     user_id: UUID
     title: str
     created_at: datetime
 
+class ConversationUpdate(BaseModel):
+    title: str= Field(min_length=1, max_length=100)
 
 # ── 메시지 ────────────────────────────────────────────────────────
 # 주의: role 은 Literal 로 값을 고정한다. str 로 두면 'robot' 같은 값이 그대로 통과한다.
 # TODO 6. MessageCreate — role(Literal), content(1자 이상)
+class MessageCreate(BaseModel):
+    role: Literal["user", "assistant","system"]
+    content: str = Field(min_length=1)
+
 # TODO 7. MessageOut    — id, conversation_id, role, content, created_at
-
-# # 내가 짠거
-# class MessageCreate(BaseModel):
-#     conversation_id: UUID
-#     content: str = Field(min_length=1, max_length=100)
-
-class MessageCreate(BaseModel):
-    role: Literal["user", "assistant"]
-    content: str = Field(min_length=1)
-
-# # 내가 짠거
-# class MessageOut(BaseModel):
-#     id: UUID
-#     conversation_id: UUID
-#     role: str
-#     content: str
-#     created_at: datetime
-
-
-class MessageOut(BaseModel):
-    id: UUID
-    conversation_id: UUID
-    rloe: str
-    content: str
-    created_at: datetime    
-
-
-class MessageCreate(BaseModel):
-    role: Literal["user", "assistant"]
-    content: str = Field(min_length=1)
-
-
 class MessageOut(BaseModel):
     id: UUID
     conversation_id: UUID
     role: str
     content: str
     created_at: datetime
+
+
+# ── 회원가입 ────────────────────────────────────────────────────────
+class SignupRequest(BaseModel):
+    email: str
+    password: str
+
+class TokenResponse(BaseModel):
+    access_token: str | None
+    user_id: str
+    email: str
+
+class LoginRequest(BaseModel):
+    email: str
+    password: str
+
+
+
+# ── 문제 1. 본인 프로필 조회 ────────────────────────────────────────────────────────
+class ProfileOut(BaseModel):
+    id: UUID
+    username: str
+    created_at: datetime
+
+
+# ── 문제 2. 본인 닉네임 수정 ────────────────────────────────────────────────────────
+class ProfileUpdate(BaseModel):
+    username: str = Field(min_length=2, max_length=30)
+
+# ── 문제 3. 대화 생성을 토큰 기반으로 ────────────────────────────────────────────────────────
+class MyConversationCreate(BaseModel):
+    title: str = Field(min_length=1, max_length=100)
